@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notion Agent</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 1rem; background: #fafafa; color: #222; }
+  h1 { font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .status { font-size: .85rem; font-weight: normal; color: #555; display: flex; align-items: center; gap: .5rem; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 2rem; text-align: center; margin-top: 3rem; }
+  .card p { color: #555; line-height: 1.5; }
+  .notion-btn { display: inline-flex; align-items: center; gap: .6rem; padding: .75rem 1.3rem; background: #000; color: #fff;
+    border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 1rem; margin-top: .5rem; }
+  .notion-btn:hover { background: #333; }
+  .notion-btn svg { width: 20px; height: 20px; }
+  #log { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1rem; }
+  .msg { padding: .75rem 1rem; border-radius: 10px; white-space: pre-wrap; line-height: 1.45; overflow-wrap: anywhere; }
+  .user { background: #2f6feb; color: #fff; align-self: flex-end; max-width: 80%; }
+  .bot { background: #fff; border: 1px solid #ddd; }
+  .err { background: #fde8e8; border: 1px solid #f5b5b5; color: #8a1c1c; padding: .6rem .8rem; border-radius: 8px; margin: .75rem 0; }
+  form { display: flex; gap: .5rem; position: sticky; bottom: 0; background: #fafafa; padding: .5rem 0; }
+  input { flex: 1; padding: .7rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+  button { padding: .6rem 1rem; border: 0; border-radius: 8px; background: #2f6feb; color: #fff; cursor: pointer; font-size: .95rem; }
+  button.secondary { background: #888; }
+  button.small { padding: .35rem .7rem; font-size: .8rem; }
+  .hidden { display: none !important; }
+  .slack { font-size: .85rem; color: #555; display: flex; align-items: center; gap: .5rem; margin: -.25rem 0 .75rem; }
+  .slack a.connect { color: #4a154b; font-weight: 600; text-decoration: none; border: 1px solid #4a154b; border-radius: 6px; padding: .25rem .6rem; }
+  .slack a.connect:hover { background: #4a154b; color: #fff; }
+  .slack a.connect.gh { color: #24292f; border-color: #24292f; }
+  .slack a.connect.gh:hover { background: #24292f; color: #fff; }
+  .slack { flex-wrap: wrap; }
+  .token { display: flex; gap: .4rem; align-items: center; flex: 1 1 100%; }
+  .token input { padding: .35rem .5rem; font-size: .85rem; font-family: ui-monospace, monospace; }
+  .token small { color: #777; }
+  .linkish { background: none; color: #24292f; text-decoration: underline; padding: 0; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>
+  Ask your Notion
+  <span class="status hidden" id="status">
+    <span id="statusText"></span>
+    <button class="secondary small" id="signOut">Sign out</button>
+  </span>
+</h1>
+
+<div class="err hidden" id="banner"></div>
+
+<div class="slack hidden" id="slackBar">
+  <span id="slackText"></span>
+  <a class="connect hidden" id="slackConnect" href="/oauth/slack/login">Connect Slack</a>
+  <button class="secondary small hidden" id="slackDisconnect">Disconnect</button>
+</div>
+
+<div class="slack hidden" id="githubBar">
+  <span id="githubText"></span>
+  <a class="connect gh hidden" id="githubConnect" href="/oauth/github/login">Connect GitHub</a>
+  <button class="linkish hidden" id="githubTokenToggle" type="button">Use a token</button>
+  <button class="secondary small hidden" id="githubDisconnect">Disconnect</button>
+  <div class="token hidden" id="githubTokenBox">
+    <input id="githubToken" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false"
+           aria-label="GitHub personal access token">
+    <button class="small" id="githubTokenSave" type="button">Connect</button>
+    <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a>
+      (read-only access is enough; it is kept only for this session)</small>
+  </div>
+</div>
+
+<div class="card hidden" id="signIn">
+  <h2 style="margin-top:0">Chat with your Notion workspace</h2>
+  <p>Sign in with Notion and choose which pages the assistant can read.<br>
+     It has read-only access and can't change anything in your workspace.</p>
+  <a class="notion-btn" href="/oauth/login">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 3.2 15.6 2.4c1.4-.1 1.7 0 2.6.6l3.6 2.5c.6.4.8.6.8 1.1v13.6c0 .9-.3 1.4-1.4 1.5L8.3 22.5c-.8 0-1.2-.1-1.7-.7L3.4 17.7c-.5-.7-.8-1.2-.8-1.8V4.6c0-.7.3-1.3 1.9-1.4Zm11.3 2-10.4.7c-.4 0-.5.2-.3.4l1.4 1.1c.4.3.6.4 1.3.3l9.9-.6c.2 0 0-.2 0-.3L16.4 5.3c-.2-.1-.4-.2-.6-.1ZM6.8 9.1v10.2c0 .5.3.8.9.7l11.2-.7c.6 0 .7-.4.7-.9V8.4c0-.4-.2-.7-.6-.7L7.4 8.4c-.4 0-.6.3-.6.7Zm10.8.6c.1.3 0 .6-.3.7l-.5.1v7.4c-.5.2-.9.4-1.3.4-.6 0-.8-.2-1.2-.7l-3.7-5.8v5.6l1.2.3s0 .7-.9.7l-2.6.2c-.1-.2 0-.5.3-.6l.7-.2v-7.5l-.9-.1c-.1-.3.1-.8.6-.8l2.7-.2 3.8 5.9V12l-1-.1c-.1-.4.2-.7.5-.7l2.6-.2Z"/></svg>
+    Sign in with Notion
+  </a>
+</div>
+
+<div id="chatArea" class="hidden">
+  <div id="log"></div>
+  <form id="chat">
+    <input id="q" placeholder="e.g. What are my open tasks this week?" autocomplete="off" required>
+    <button>Send</button>
+    <button type="button" class="secondary" id="reset">New chat</button>
+  </form>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const show = (el, on) => el.classList.toggle('hidden', !on);
+  const banner = msg => { $('banner').textContent = msg || ''; show($('banner'), !!msg); };
+
+  function signedOut(message) {
+    show($('signIn'), true); show($('chatArea'), false); show($('status'), false); show($('slackBar'), false); show($('githubBar'), false);
+    $('log').innerHTML = '';
+    banner(message);
+  }
+  function signedIn(me) {
+    show($('signIn'), false); show($('chatArea'), true); show($('status'), true);
+    $('statusText').textContent = 'Notion: ' + me.workspace;
+    // Slack is optional and only offered when the server has a Slack app configured.
+    show($('slackBar'), me.slackAvailable || me.slackConnected);
+    $('slackText').textContent = me.slackConnected
+      ? 'Slack: ' + me.slackWorkspace + ' (read-only)'
+      : 'Add Slack so the assistant can also search your messages (read-only).';
+    show($('slackConnect'), !me.slackConnected);
+    show($('slackDisconnect'), !!me.slackConnected);
+    // GitHub: OAuth when the server has a GitHub OAuth App, a personal access token otherwise (or as well).
+    show($('githubBar'), me.githubAvailable || me.githubTokenAvailable || me.githubConnected);
+    $('githubText').textContent = me.githubConnected
+      ? 'GitHub: ' + me.githubUser + ' (read-only)'
+      : 'Add GitHub so the assistant can also read your repositories, issues and pull requests (read-only).';
+    show($('githubConnect'), !me.githubConnected && !!me.githubAvailable);
+    show($('githubTokenToggle'), !me.githubConnected && !!me.githubAvailable && !!me.githubTokenAvailable);
+    // Without OAuth the token box is the only way, so it is shown straight away.
+    show($('githubTokenBox'), !me.githubConnected && !!me.githubTokenAvailable && !me.githubAvailable);
+    show($('githubDisconnect'), !!me.githubConnected);
+    $('q').placeholder = me.slackConnected
+      ? 'e.g. What did the team decide about the launch?'
+      : 'e.g. What are my open tasks this week?';
+    $('q').focus();
+  }
+  async function refreshMe() {
+    const me = await (await fetch('/api/me')).json();
+    if (me.signedIn) signedIn(me); else signedOut();
+  }
+
+  async function init() {
+    const params = new URLSearchParams(location.search);
+    const error = params.get('error');
+    if (error) history.replaceState(null, '', '/');
+    try {
+      const me = await (await fetch('/api/me')).json();
+      if (me.signedIn) { signedIn(me); banner(error); } else signedOut(error);
+    } catch { signedOut('Could not reach the server.'); }
+  }
+
+  const add = (cls, text) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('log').appendChild(d); d.scrollIntoView(); return d; };
+
+  $('chat').onsubmit = async e => {
+    e.preventDefault();
+    const message = $('q').value.trim(); if (!message) return;
+    $('q').value = ''; add('user', message);
+    const pending = add('bot', 'Searching…');
+    try {
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
+      const data = await r.json();
+      if (r.status === 401) return signedOut(data.error);
+      if (!r.ok) throw new Error(data.error || r.statusText);
+      pending.textContent = data.reply;
+      refreshMe(); // Slack may have been disconnected if its sign-in expired
+    } catch (err) { pending.className = 'msg err'; pending.textContent = err.message; }
+  };
+  $('reset').onclick = async () => { await fetch('/api/chat', { method: 'DELETE' }); $('log').innerHTML = ''; };
+  $('signOut').onclick = async () => { await fetch('/oauth/logout', { method: 'POST' }); signedOut(); };
+  $('slackDisconnect').onclick = async () => { await fetch('/oauth/slack/logout', { method: 'POST' }); refreshMe(); };
+  $('githubDisconnect').onclick = async () => { await fetch('/oauth/github/logout', { method: 'POST' }); refreshMe(); };
+
+  $('githubTokenToggle').onclick = () => { show($('githubTokenBox'), true); show($('githubTokenToggle'), false); $('githubToken').focus(); };
+  async function saveGitHubToken() {
+    const token = $('githubToken').value.trim(); if (!token) return;
+    $('githubTokenSave').disabled = true;
+    try {
+      const r = await fetch('/oauth/github/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || r.statusText);
+      $('githubToken').value = ''; banner('');
+      refreshMe();
+    } catch (err) { banner(err.message); }
+    finally { $('githubTokenSave').disabled = false; }
+  }
+  $('githubTokenSave').onclick = saveGitHubToken;
+  $('githubToken').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveGitHubToken(); } };
+
+  init();
+</script>
+</body>
+</html>
